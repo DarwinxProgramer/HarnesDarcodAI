@@ -1,0 +1,14 @@
+{
+  "name": "darcodai",
+  "version": "0.1.0",
+  "description": "DARCODai — Modular AI Coding Agent Harness",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/cli/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest"
+  }
+}
