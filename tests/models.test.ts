@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { Message, ToolDefinition } from '../src/core/types.js';
 import { GeminiProvider, type GeminiModelsClient } from '../src/models/gemini.provider.js';
+import { createModelProvider } from '../src/models/index.js';
 import { MockProvider } from '../src/models/mock.provider.js';
 import { OpenAIProvider } from '../src/models/openai.provider.js';
 import {
@@ -358,5 +359,89 @@ describe('GeminiProvider', () => {
       code: 'auth',
       retryable: false,
     });
+  });
+});
+
+describe('OpenAIProvider free-tier factories', () => {
+  it('configures NVIDIA NIM endpoint, Bearer header, and env-specific missing key error', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'DARCODAI_OK' } }],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const nvidia = OpenAIProvider.forNvidiaNim({
+      apiKey: 'nvapi-test-key',
+      fetchImpl: fetchMock,
+    });
+
+    const result = await nvidia.generate([makeMessage({ role: 'user', content: 'ping' })], []);
+    expect(nvidia.name).toBe('nvidia');
+    expect(result.content).toBe('DARCODAI_OK');
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe('https://integrate.api.nvidia.com/v1/chat/completions');
+    expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer nvapi-test-key');
+
+    const missingKey = OpenAIProvider.forNvidiaNim({ apiKey: '', fetchImpl: fetchMock });
+    await expect(missingKey.generate([], [])).rejects.toThrow('NVIDIA_API_KEY');
+  });
+
+  it('configures OpenRouter endpoint, attribution headers, and env-specific missing key error', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'DARCODAI_OK' } }],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const openrouter = OpenAIProvider.forOpenRouter({
+      apiKey: 'sk-or-test-key',
+      siteUrl: 'https://github.com/DarwinxProgramer/HarnesDarcodAI',
+      fetchImpl: fetchMock,
+    });
+
+    const result = await openrouter.generate([makeMessage({ role: 'user', content: 'ping' })], []);
+    expect(openrouter.name).toBe('openrouter');
+    expect(result.content).toBe('DARCODAI_OK');
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    const headers = init?.headers as Record<string, string>;
+    expect(String(url)).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect(headers['Authorization']).toBe('Bearer sk-or-test-key');
+    expect(headers['X-Title']).toBe('DARCODai');
+    expect(headers['HTTP-Referer']).toBe('https://github.com/DarwinxProgramer/HarnesDarcodAI');
+
+    const missingKey = OpenAIProvider.forOpenRouter({ apiKey: '', fetchImpl: fetchMock });
+    await expect(missingKey.generate([], [])).rejects.toThrow('OPENROUTER_API_KEY');
+  });
+});
+
+describe('createModelProvider', () => {
+  it('resolves all supported provider names case-insensitively', () => {
+    expect(createModelProvider('mock').name).toBe('mock');
+    expect(createModelProvider('GEMINI').name).toBe('gemini');
+    expect(createModelProvider('openai').name).toBe('openai');
+    expect(createModelProvider('Ollama').name).toBe('ollama');
+    expect(createModelProvider('nvidia').name).toBe('nvidia');
+    expect(createModelProvider('nvidia-nim').name).toBe('nvidia');
+    expect(createModelProvider('OpenRouter').name).toBe('openrouter');
+  });
+
+  it('throws ModelProviderError with invalid_request for unknown providers', () => {
+    expect(() => createModelProvider('unknown-llm')).toThrow(ModelProviderError);
+    try {
+      createModelProvider('unknown-llm');
+    } catch (error) {
+      expect(error).toMatchObject({
+        code: 'invalid_request',
+        provider: 'unknown-llm',
+      });
+    }
   });
 });

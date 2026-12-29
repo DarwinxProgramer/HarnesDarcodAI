@@ -12,16 +12,36 @@ import { ModelProviderError, toJsonSchema } from './provider.interface.js';
 export interface OpenAIProviderOptions {
   name?: string;
   apiKey?: string;
+  apiKeyEnvVar?: string;
   model?: string;
   baseUrl?: string;
   timeoutMs?: number;
   allowEmptyApiKey?: boolean;
+  extraHeaders?: Record<string, string>;
   fetchImpl?: typeof fetch;
 }
 
 export interface OllamaProviderOptions {
   model?: string;
   baseUrl?: string;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+export interface NvidiaNimProviderOptions {
+  apiKey?: string;
+  model?: string;
+  baseUrl?: string;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+export interface OpenRouterProviderOptions {
+  apiKey?: string;
+  model?: string;
+  baseUrl?: string;
+  appName?: string;
+  siteUrl?: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }
@@ -70,6 +90,10 @@ const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434/v1';
 const DEFAULT_OLLAMA_MODEL = 'llama3.2';
+const DEFAULT_NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
+const DEFAULT_NVIDIA_MODEL = 'deepseek-ai/deepseek-v4.1-flash';
+const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 function trimTrailingSlash(url: string): string {
@@ -225,14 +249,17 @@ function parseToolCalls(
 export class OpenAIProvider implements ModelProvider {
   public readonly name: string;
   private readonly apiKey?: string;
+  private readonly apiKeyEnvVar: string;
   private readonly defaultModel: string;
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly allowEmptyApiKey: boolean;
+  private readonly extraHeaders: Record<string, string>;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: OpenAIProviderOptions = {}) {
     this.name = options.name ?? 'openai';
+    this.apiKeyEnvVar = options.apiKeyEnvVar ?? 'OPENAI_API_KEY';
     this.apiKey = options.apiKey ?? process.env['OPENAI_API_KEY'];
     this.defaultModel = options.model ?? process.env['OPENAI_MODEL'] ?? DEFAULT_OPENAI_MODEL;
     this.baseUrl = trimTrailingSlash(
@@ -240,6 +267,7 @@ export class OpenAIProvider implements ModelProvider {
     );
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.allowEmptyApiKey = options.allowEmptyApiKey ?? false;
+    this.extraHeaders = options.extraHeaders ? { ...options.extraHeaders } : {};
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -255,6 +283,34 @@ export class OpenAIProvider implements ModelProvider {
     });
   }
 
+  public static forNvidiaNim(options: NvidiaNimProviderOptions = {}): OpenAIProvider {
+    return new OpenAIProvider({
+      name: 'nvidia',
+      apiKey: options.apiKey ?? process.env['NVIDIA_API_KEY'],
+      apiKeyEnvVar: 'NVIDIA_API_KEY',
+      baseUrl: options.baseUrl ?? process.env['NVIDIA_BASE_URL'] ?? DEFAULT_NVIDIA_BASE_URL,
+      model: options.model ?? process.env['NVIDIA_MODEL'] ?? DEFAULT_NVIDIA_MODEL,
+      timeoutMs: options.timeoutMs,
+      fetchImpl: options.fetchImpl,
+    });
+  }
+
+  public static forOpenRouter(options: OpenRouterProviderOptions = {}): OpenAIProvider {
+    return new OpenAIProvider({
+      name: 'openrouter',
+      apiKey: options.apiKey ?? process.env['OPENROUTER_API_KEY'],
+      apiKeyEnvVar: 'OPENROUTER_API_KEY',
+      baseUrl: options.baseUrl ?? process.env['OPENROUTER_BASE_URL'] ?? DEFAULT_OPENROUTER_BASE_URL,
+      model: options.model ?? process.env['OPENROUTER_MODEL'] ?? DEFAULT_OPENROUTER_MODEL,
+      extraHeaders: {
+        'X-Title': options.appName ?? 'DARCODai',
+        ...(options.siteUrl ? { 'HTTP-Referer': options.siteUrl } : {}),
+      },
+      timeoutMs: options.timeoutMs,
+      fetchImpl: options.fetchImpl,
+    });
+  }
+
   public async generate(
     messages: Message[],
     tools: ToolDefinition[],
@@ -264,7 +320,7 @@ export class OpenAIProvider implements ModelProvider {
       throw new ModelProviderError(
         this.name,
         'auth',
-        `Missing API key for provider "${this.name}". Set OPENAI_API_KEY in your environment.`,
+        `Missing API key for provider "${this.name}". Set ${this.apiKeyEnvVar} in your environment.`,
         { retryable: false },
       );
     }
@@ -294,6 +350,7 @@ export class OpenAIProvider implements ModelProvider {
     }
 
     const headers: Record<string, string> = {
+      ...this.extraHeaders,
       'Content-Type': 'application/json',
     };
 

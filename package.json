@@ -9,7 +9,8 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:model": "tsx src/models/check-provider.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

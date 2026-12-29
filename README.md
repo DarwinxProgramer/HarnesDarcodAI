@@ -28,17 +28,34 @@ cp .env.example .env
 Completa las variables necesarias en `.env` (nunca se sube al repositorio):
 
 - `GEMINI_API_KEY` y `GEMINI_MODEL`
+- `NVIDIA_API_KEY`, `NVIDIA_BASE_URL` y `NVIDIA_MODEL`
+- `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL` y `OPENROUTER_MODEL`
 - `OPENAI_API_KEY`, `OPENAI_MODEL` y `OPENAI_BASE_URL`
 - `OLLAMA_BASE_URL` y `OLLAMA_MODEL`
+
+## Proveedores de Modelos Soportados
+
+La capa `src/models/` expone la fábrica unificada `createModelProvider(providerName, options)` compatible con los siguientes identificadores:
+
+- `mock`: proveedor simulado offline para pruebas unitarias e integración sin costo.
+- `gemini`: Google Gemini vía `@google/genai` (Free Tier o Paid Tier con créditos mensuales).
+- `nvidia` (alias `nvidia-nim`): API gratuita de prototipado en NVIDIA NIM compatible con OpenAI (ej. `deepseek-ai/deepseek-v4.1-flash` o `nvidia/nemotron-3-ultra-550b-a55b`).
+- `openrouter`: acceso a modelos `:free` mediante `openrouter/free` u otro slug configurado.
+- `openai`: API oficial de OpenAI.
+- `ollama`: servidor local compatible con OpenAI sin API key.
 
 ## Scripts Disponibles
 
 ```bash
-npm run build      # Compila TypeScript estricto hacia dist/
-npm run typecheck  # Verifica tipos sin emitir archivos
-npm run test       # Ejecuta la suite de pruebas con Vitest (sin internet ni API keys)
-npm run test:watch # Ejecuta Vitest en modo observador
-npm run dev        # Ejecuta la CLI mediante tsx
+npm run build                    # Compila TypeScript estricto hacia dist/
+npm run typecheck                # Verifica tipos sin emitir archivos
+npm run test                     # Ejecuta la suite de pruebas con Vitest (sin internet ni API keys)
+npm run test:watch               # Ejecuta Vitest en modo observador
+npm run check:model -- mock      # Verifica la fábrica de modelos en modo offline
+npm run check:model -- nvidia    # Prueba conectividad real y tool schema con NVIDIA NIM
+npm run check:model -- gemini    # Prueba conectividad real y tool schema con Gemini
+npm run check:model -- openrouter # Prueba conectividad real y tool schema con OpenRouter
+npm run dev                      # Ejecuta la CLI mediante tsx
 ```
 
 ## Distribución del Equipo y Ramas Git
