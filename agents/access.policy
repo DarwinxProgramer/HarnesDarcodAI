@@ -1,0 +1,31 @@
+{
+  "targets": [
+    "architect",
+    "coder",
+    "reviewer"
+  ],
+  "optional": {
+    "orchestrator": [
+      "read_file",
+      "list_directory",
+      "search_files"
+    ],
+    "architect": [
+      "read_file",
+      "list_directory",
+      "search_files"
+    ],
+    "reviewer": [
+      "read_file",
+      "list_directory",
+      "search_files"
+    ],
+    "coder": [
+      "read_file",
+      "list_directory",
+      "search_files",
+      "write_file",
+      "run_command"
+    ]
+  }
+}

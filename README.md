@@ -4,6 +4,27 @@ Proyecto académico de la asignatura **Nuevos Paradigmas de Programación** (Uni
 
 DARCODai es un harness CLI modular, tipado en TypeScript estricto y ejecutable sobre Node.js 20+ (ESM), diseñado para orquestar LLMs dentro de fronteras deterministas con herramientas controladas, skills dinámicas, perfiles multi-agente, guardrails HITL y observabilidad en JSONL.
 
+## Inicio rápido
+
+Con Node.js 22.20 y npm 10, desde la raíz del proyecto:
+
+```sh
+npm ci
+npm run dev -- --demo
+npm run dev
+```
+
+La demostración usa un modelo simulado y no necesita credenciales. En la consola, prueba `/help`, `/doctor`, `/agent reviewer`, `/skills`, `/permissions` y `/exit`.
+
+## Guías del producto
+
+- [Arquitectura y flujo de ejecución](docs/architecture.md). Contexto, presupuesto compartido, historial y cancelación.
+- [Agentes y permisos](docs/agents.md). El orquestador delega en `architect`, `coder` y `reviewer`. Los perfiles se configuran en JSON.
+- [Skills](docs/skills.md). Ocho guías Markdown con carga bajo demanda y ejemplos de extensión.
+- [Consola](docs/cli.md). Comandos, proveedores, configuración, pruebas y demostración.
+
+La consola ofrece `load_skill` y `delegate_to_agent` según el perfil. La lectura y escritura de proyectos, el listado, la búsqueda y el shell requieren integrar un registro externo con sus controles de seguridad. Consulta `/tools` para ver qué puede ejecutar el agente activo.
+
 ## Arquitectura por Capas
 
 1. **CLI / Capa de Presentación (`src/cli/`)**: consola REPL interactiva, comandos slash y solicitudes de aprobación HITL.
@@ -12,20 +33,20 @@ DARCODai es un harness CLI modular, tipado en TypeScript estricto y ejecutable s
 4. **Gestor de Contexto (`src/core/context-manager.ts`)**: ensamblaje dinámico del System Prompt y compactación atómica por turno.
 5. **Capa de Proveedores de Modelo (`src/models/`)**: adaptadores polimórficos para Gemini, OpenAI, Ollama y `MockProvider`.
 6. **Observabilidad (`src/core/logger.ts`)**: registro estructurado de eventos por sesión en `logs/session-*.jsonl`.
-7. **Herramientas y Guardrails (`src/tools/`)**: validación Zod, sandboxing de rutas y ejecución aprobada por el usuario.
+7. **Herramientas y Guardrails (`src/tools/`)**: validación Zod, control de capacidades y conexión para un registro con aprobación humana.
 8. **Skills Dinámicas (`src/skills/`, `skills/`)**: indexación lazy de habilidades en Markdown con frontmatter YAML.
 
 ## Requisitos e Instalación
 
-- Node.js v20+ LTS
+- Node.js compatible con las dependencias del lockfile (se recomienda 22.20 o una versión compatible posterior)
 - npm 10+
 
 ```bash
-npm install
-cp .env.example .env
+npm ci
+npm run test
 ```
 
-Completa las variables necesarias en `.env` (nunca se sube al repositorio):
+Para proveedores externos, configura las variables del proceso o copia [.env.example](.env.example) a `.env` y completa únicamente los valores necesarios. Tras compilar, usa `node --env-file=.env dist/cli/index.js` para cargar ese archivo local. Las solicitudes externas pueden generar cargos.
 
 - `GEMINI_API_KEY` y `GEMINI_MODEL`
 - `NVIDIA_API_KEY`, `NVIDIA_BASE_URL` y `NVIDIA_MODEL`
@@ -38,8 +59,8 @@ Completa las variables necesarias en `.env` (nunca se sube al repositorio):
 La capa `src/models/` expone la fábrica unificada `createModelProvider(providerName, options)` compatible con los siguientes identificadores:
 
 - `mock`: proveedor simulado offline para pruebas unitarias e integración sin costo.
-- `gemini`: Google Gemini vía `@google/genai` (Free Tier o Paid Tier con créditos mensuales).
-- `nvidia` (alias `nvidia-nim`): API gratuita de prototipado en NVIDIA NIM compatible con OpenAI (ej. `deepseek-ai/deepseek-v4.1-flash` o `nvidia/nemotron-3-ultra-550b-a55b`).
+- `gemini`: Google Gemini vía `@google/genai`.
+- `nvidia` (alias `nvidia-nim`): API de prototipado en NVIDIA NIM compatible con OpenAI (ej. `deepseek-ai/deepseek-v4.1-flash` o `nvidia/nemotron-3-ultra-550b-a55b`).
 - `openrouter`: acceso a modelos `:free` mediante `openrouter/free` u otro slug configurado.
 - `openai`: API oficial de OpenAI.
 - `ollama`: servidor local compatible con OpenAI sin API key.
