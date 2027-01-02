@@ -23,7 +23,7 @@ La demostración usa un modelo simulado y no necesita credenciales. En la consol
 - [Skills](docs/skills.md). Ocho guías Markdown con carga bajo demanda y ejemplos de extensión.
 - [Consola](docs/cli.md). Comandos, proveedores, configuración, pruebas y demostración.
 
-La consola ofrece `load_skill` y `delegate_to_agent` según el perfil. La lectura y escritura de proyectos, el listado, la búsqueda y el shell requieren integrar un registro externo con sus controles de seguridad. Consulta `/tools` para ver qué puede ejecutar el agente activo.
+La consola integra por defecto el `ToolRegistry` con `load_skill`, `delegate_to_agent`, herramientas de lectura (`read_file`, `list_directory`, `search_files`) y herramientas sensibles con aprobación humana `[y/n]` (`write_file`, `run_command` con timeout máximo de 30 s). Consulta `/tools` o `/doctor` para ver las capacidades activas del agente.
 
 ## Arquitectura por Capas
 
@@ -33,7 +33,7 @@ La consola ofrece `load_skill` y `delegate_to_agent` según el perfil. La lectur
 4. **Gestor de Contexto (`src/core/context-manager.ts`)**: ensamblaje dinámico del System Prompt y compactación atómica por turno.
 5. **Capa de Proveedores de Modelo (`src/models/`)**: adaptadores polimórficos con `NVIDIA NIM`, `OpenRouter` y `MockProvider` como proveedores principales (y soporte opcional para OpenAI, Ollama y Gemini).
 6. **Observabilidad (`src/core/logger.ts`)**: registro estructurado de eventos por sesión en `logs/session-*.jsonl`.
-7. **Herramientas y Guardrails (`src/tools/`)**: validación Zod, control de capacidades y conexión para un registro con aprobación humana.
+7. **Herramientas y Guardrails (`src/tools/`)**: `ToolRegistry`, validación Zod, sandboxing de rutas contra path traversal y symlinks, escritura atómica, shell con timeout de 30 s y aprobación humana `[y/n]`.
 8. **Skills Dinámicas (`src/skills/`, `skills/`)**: indexación lazy de habilidades en Markdown con frontmatter YAML.
 
 ## Requisitos e Instalación
@@ -83,6 +83,24 @@ npm run check:model -- nvidia    # Prueba conectividad real y tool schema con NV
 npm run check:model -- openrouter # Prueba conectividad real y tool schema con OpenRouter
 npm run dev                      # Ejecuta la CLI interactiva cargando .env
 ```
+
+## Guion Rápido de Demostración y Defensa
+
+1. **Verificación offline (sin red ni API keys):**
+   ```bash
+   npm run test
+   npm run dev -- --demo
+   ```
+2. **Sesión interactiva real:**
+   ```bash
+   npm run dev
+   ```
+   - `/doctor`: confirmar `Registro central inyectado`, `Pendientes del registro —`, 4 perfiles, 8 skills y estado de claves (`nvidia`, `openrouter`).
+   - `/tools`: verificar que `orchestrator`, `architect` y `reviewer` solo tienen lectura y `load_skill`, mientras `coder` suma `write_file` y `run_command`.
+   - `/model nvidia` (o `/model openrouter`): cambiar al proveedor gratuito en vivo.
+   - `load_skill`: pedir revisar un cambio según la guía `code-review`.
+   - **HITL y seguridad**: cambiar a `/agent coder`, pedir crear un archivo o ejecutar `node -e "console.log('ok')"` y probar rechazar (`n`) y aprobar (`y`).
+   - **Auditoría**: revisar el archivo generado en `logs/session-*.jsonl` (`prompt`, `model_request`, `model_response`, `tool_call`, `tool_result`, `approval`, `finish`).
 
 ## Distribución del Equipo y Ramas Git
 
