@@ -31,7 +31,7 @@ La consola ofrece `load_skill` y `delegate_to_agent` según el perfil. La lectur
 2. **Orquestador y Gestor de Agentes (`src/agents/`, `agents/`)**: registro de perfiles declarativos en JSON y delegación de sub-tareas.
 3. **Motor de Ejecución (`src/core/agent-loop.ts`)**: bucle agéntico determinista con límite inmutable de iteraciones (`maxIterations <= 10`).
 4. **Gestor de Contexto (`src/core/context-manager.ts`)**: ensamblaje dinámico del System Prompt y compactación atómica por turno.
-5. **Capa de Proveedores de Modelo (`src/models/`)**: adaptadores polimórficos para Gemini, OpenAI, Ollama y `MockProvider`.
+5. **Capa de Proveedores de Modelo (`src/models/`)**: adaptadores polimórficos con `NVIDIA NIM`, `OpenRouter` y `MockProvider` como proveedores principales (y soporte opcional para OpenAI, Ollama y Gemini).
 6. **Observabilidad (`src/core/logger.ts`)**: registro estructurado de eventos por sesión en `logs/session-*.jsonl`.
 7. **Herramientas y Guardrails (`src/tools/`)**: validación Zod, control de capacidades y conexión para un registro con aprobación humana.
 8. **Skills Dinámicas (`src/skills/`, `skills/`)**: indexación lazy de habilidades en Markdown con frontmatter YAML.
@@ -46,24 +46,29 @@ npm ci
 npm run test
 ```
 
-Para proveedores externos, configura las variables del proceso o copia [.env.example](.env.example) a `.env` y completa únicamente los valores necesarios. Tras compilar, usa `node --env-file=.env dist/cli/index.js` para cargar ese archivo local. Las solicitudes externas pueden generar cargos.
+Para proveedores externos, copia [.env.example](.env.example) a `.env` y completa únicamente los valores necesarios. La CLI (`npm run dev`) carga `.env` automáticamente mediante `dotenv/config`.
 
-- `GEMINI_API_KEY` y `GEMINI_MODEL`
-- `NVIDIA_API_KEY`, `NVIDIA_BASE_URL` y `NVIDIA_MODEL`
-- `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL` y `OPENROUTER_MODEL`
+Proveedores principales del proyecto (capa gratuita):
+
+- `NVIDIA_API_KEY`, `NVIDIA_BASE_URL` y `NVIDIA_MODEL` (por defecto `nvidia/nemotron-3.5-super-vl-120b-a12b`)
+- `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL` y `OPENROUTER_MODEL` (por defecto `openrouter/free`)
+
+Proveedores opcionales:
+
 - `OPENAI_API_KEY`, `OPENAI_MODEL` y `OPENAI_BASE_URL`
 - `OLLAMA_BASE_URL` y `OLLAMA_MODEL`
+- `GEMINI_API_KEY` y `GEMINI_MODEL`
 
 ## Proveedores de Modelos Soportados
 
 La capa `src/models/` expone la fábrica unificada `createModelProvider(providerName, options)` compatible con los siguientes identificadores:
 
 - `mock`: proveedor simulado offline para pruebas unitarias e integración sin costo.
-- `gemini`: Google Gemini vía `@google/genai`.
-- `nvidia` (alias `nvidia-nim`): API de prototipado en NVIDIA NIM compatible con OpenAI (ej. `deepseek-ai/deepseek-v4.1-flash` o `nvidia/nemotron-3-ultra-550b-a55b`).
-- `openrouter`: acceso a modelos `:free` mediante `openrouter/free` u otro slug configurado.
-- `openai`: API oficial de OpenAI.
-- `ollama`: servidor local compatible con OpenAI sin API key.
+- `nvidia` (alias `nvidia-nim`): API gratuita de prototipado en NVIDIA NIM compatible con OpenAI (por defecto `nvidia/nemotron-3.5-super-vl-120b-a12b`, también probado `nvidia/nemotron-3.5-lightning-30b-a3b`).
+- `openrouter`: acceso a modelos `:free` mediante `openrouter/free` u otro slug con soporte de `tools` (ej. `nvidia/nemotron-3.5-super-vl:free` o `nvidia/nemotron-3-ultra-550b-a55b:free`).
+- `openai`: API oficial de OpenAI (opcional).
+- `ollama`: servidor local compatible con OpenAI sin API key (opcional).
+- `gemini`: Google Gemini vía `@google/genai` (opcional).
 
 ## Scripts Disponibles
 
@@ -72,11 +77,11 @@ npm run build                    # Compila TypeScript estricto hacia dist/
 npm run typecheck                # Verifica tipos sin emitir archivos
 npm run test                     # Ejecuta la suite de pruebas con Vitest (sin internet ni API keys)
 npm run test:watch               # Ejecuta Vitest en modo observador
+npm run dev -- --demo            # Ejecuta la demostración guiada offline (19 comprobaciones)
 npm run check:model -- mock      # Verifica la fábrica de modelos en modo offline
 npm run check:model -- nvidia    # Prueba conectividad real y tool schema con NVIDIA NIM
-npm run check:model -- gemini    # Prueba conectividad real y tool schema con Gemini
 npm run check:model -- openrouter # Prueba conectividad real y tool schema con OpenRouter
-npm run dev                      # Ejecuta la CLI mediante tsx
+npm run dev                      # Ejecuta la CLI interactiva cargando .env
 ```
 
 ## Distribución del Equipo y Ramas Git

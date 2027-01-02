@@ -363,31 +363,39 @@ describe('GeminiProvider', () => {
 });
 
 describe('OpenAIProvider free-tier factories', () => {
-  it('configures NVIDIA NIM endpoint, Bearer header, and env-specific missing key error', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          choices: [{ message: { content: 'DARCODAI_OK' } }],
-        }),
-        { status: 200 },
-      ),
-    );
+  it('configures NVIDIA NIM endpoint, default model, Bearer header, and env-specific missing key error', async () => {
+    vi.stubEnv('NVIDIA_MODEL', '');
+    delete process.env['NVIDIA_MODEL'];
+    try {
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: 'DARCODAI_OK' } }],
+          }),
+          { status: 200 },
+        ),
+      );
 
-    const nvidia = OpenAIProvider.forNvidiaNim({
-      apiKey: 'nvapi-test-key',
-      fetchImpl: fetchMock,
-    });
+      const nvidia = OpenAIProvider.forNvidiaNim({
+        apiKey: 'nvapi-test-key',
+        fetchImpl: fetchMock,
+      });
 
-    const result = await nvidia.generate([makeMessage({ role: 'user', content: 'ping' })], []);
-    expect(nvidia.name).toBe('nvidia');
-    expect(result.content).toBe('DARCODAI_OK');
+      const result = await nvidia.generate([makeMessage({ role: 'user', content: 'ping' })], []);
+      expect(nvidia.name).toBe('nvidia');
+      expect(result.content).toBe('DARCODAI_OK');
 
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(String(url)).toBe('https://integrate.api.nvidia.com/v1/chat/completions');
-    expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer nvapi-test-key');
+      const [url, init] = fetchMock.mock.calls[0]!;
+      const sentBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      expect(String(url)).toBe('https://integrate.api.nvidia.com/v1/chat/completions');
+      expect(sentBody['model']).toBe('nvidia/nemotron-3.5-super-vl-120b-a12b');
+      expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer nvapi-test-key');
 
-    const missingKey = OpenAIProvider.forNvidiaNim({ apiKey: '', fetchImpl: fetchMock });
-    await expect(missingKey.generate([], [])).rejects.toThrow('NVIDIA_API_KEY');
+      const missingKey = OpenAIProvider.forNvidiaNim({ apiKey: '', fetchImpl: fetchMock });
+      await expect(missingKey.generate([], [])).rejects.toThrow('NVIDIA_API_KEY');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('configures OpenRouter endpoint, attribution headers, and env-specific missing key error', async () => {
