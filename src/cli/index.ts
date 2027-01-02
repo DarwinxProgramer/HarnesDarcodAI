@@ -5,6 +5,7 @@ import { lstatSync, mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 
 import { JsonlExecutionLogger } from '../core/index.js';
+import { createDefaultToolRegistry } from '../tools/index.js';
 import { session } from './commands.js';
 import { demonstration, evaluate } from './demo.js';
 
@@ -95,7 +96,9 @@ export async function main(
           return approved;
         },
       },
-      demo ? { provider: demonstration() } : options,
+      demo
+        ? { provider: demonstration() }
+        : { registry: createDefaultToolRegistry(), ...options },
       sink.getSessionId(),
       interactive && !demo,
     );
