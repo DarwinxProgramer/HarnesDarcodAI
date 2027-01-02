@@ -2,6 +2,7 @@ export * from './provider.interface.js';
 export * from './mock.provider.js';
 export * from './openai.provider.js';
 export * from './gemini.provider.js';
+export * from './catalog.js';
 
 import type { ModelProvider } from '../core/types.js';
 import { GeminiProvider } from './gemini.provider.js';

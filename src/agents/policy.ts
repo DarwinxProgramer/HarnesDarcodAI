@@ -54,8 +54,33 @@ export function capabilities(
     pendientes: autorizadas.filter((n) => !disponibles.includes(n)),
   };
 }
-export function selection(agent: AgentConfig, manual?: string, child = false) {
-  const name =
-    manual === 'mock' ? 'mock' : child ? agent.modelProvider : (manual ?? agent.modelProvider);
-  return { name, model: name === agent.modelProvider ? agent.modelName : 'default' };
+export interface ModelSelectionOverride {
+  provider: string;
+  model?: string;
+  inherit?: boolean;
+}
+
+export type ManualModelOverride = string | ModelSelectionOverride;
+
+export function isPersistentOverride(override?: ManualModelOverride): boolean {
+  if (!override) return false;
+  if (typeof override === 'string') return override === 'mock';
+  return override.provider === 'mock' || override.inherit === true;
+}
+
+export function selection(agent: AgentConfig, manual?: ManualModelOverride, child = false) {
+  if (!manual) {
+    return { name: agent.modelProvider, model: agent.modelName };
+  }
+  const normalized: ModelSelectionOverride =
+    typeof manual === 'string'
+      ? { provider: manual, inherit: manual === 'mock' }
+      : manual;
+  const inherit = normalized.provider === 'mock' || normalized.inherit === true;
+  if (child && !inherit) {
+    return { name: agent.modelProvider, model: agent.modelName };
+  }
+  const name = normalized.provider;
+  const model = normalized.model ?? (name === agent.modelProvider ? agent.modelName : 'default');
+  return { name, model };
 }

@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { Message, ToolDefinition } from '../src/core/types.js';
 import { GeminiProvider, type GeminiModelsClient } from '../src/models/gemini.provider.js';
-import { createModelProvider } from '../src/models/index.js';
+import {
+  createModelProvider,
+  findModelPreset,
+  formatModelCatalog,
+} from '../src/models/index.js';
 import { MockProvider } from '../src/models/mock.provider.js';
 import { OpenAIProvider } from '../src/models/openai.provider.js';
 import {
@@ -451,5 +455,30 @@ describe('createModelProvider', () => {
         provider: 'unknown-llm',
       });
     }
+  });
+});
+
+describe('free model catalog', () => {
+  it('finds presets case-insensitively and returns undefined for unknown aliases', () => {
+    expect(findModelPreset('NEMOTRON-SUPER')).toMatchObject({
+      provider: 'nvidia',
+      model: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+    });
+    expect(findModelPreset('nemotron-ultra')).toMatchObject({
+      provider: 'openrouter',
+      model: 'nvidia/nemotron-3-ultra-550b-a55b:free',
+    });
+    expect(findModelPreset('does-not-exist')).toBeUndefined();
+  });
+
+  it('formats catalog with key status without leaking secret values', () => {
+    const output = formatModelCatalog({
+      NVIDIA_API_KEY: 'nvapi-super-secret',
+      OPENROUTER_API_KEY: '',
+    });
+
+    expect(output).toContain('nemotron-super · nvidia (configurado)');
+    expect(output).toContain('gemma-31b · openrouter (sin clave)');
+    expect(output).not.toContain('nvapi-super-secret');
   });
 });

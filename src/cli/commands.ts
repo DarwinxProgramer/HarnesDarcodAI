@@ -1,18 +1,28 @@
 import type { ExecutionContext } from '../core/types.js';
 import { Orchestrator, type Options } from '../agents/orchestrator.js';
-import { SUPPORTED_PROVIDERS } from '../models/index.js';
+import {
+  findModelPreset,
+  formatModelCatalog,
+  SUPPORTED_PROVIDERS,
+} from '../models/index.js';
 
 import { doctor, permissions, monitor } from './diagnostics.js';
 import { fields } from './render.js';
-import { selection } from '../agents/policy.js';
+import {
+  isPersistentOverride,
+  selection,
+  type ManualModelOverride,
+} from '../agents/policy.js';
 const help = [
   'DARCODai · ayuda',
   'Sesión   /status /session /doctor /version /clear /reload /exit',
   'Agentes  /agents /agent <id> /permissions /tools /inspect agent <id>',
   'Guías    /skills /skill <nombre> /inspect skill <nombre>',
-  'Modelo   /model <' + SUPPORTED_PROVIDERS.join('|') + '|default> /cancel',
+  'Modelo   /models /model <' +
+    SUPPORTED_PROVIDERS.join('|') +
+    '|preset> [modelo] [--all] | /model default /cancel',
   'Datos    /context /compact /usage /stats /trace /history /help',
-  'Usa /model mock para toda la sesión o /model default para restaurar el perfil.',
+  'Usa --all para aplicar el modelo a toda la sesión (incluidos sub-agentes) o /model default para restaurar.',
 ].join('\n');
 export const version = 'DARCODai 0.1.0';
 
@@ -36,17 +46,22 @@ export function session(
   }
   let engine = new Orchestrator(ctx, options);
   let history = engine.context(ctx.activeAgent);
-  let override: string | undefined;
+  let override: ManualModelOverride | undefined;
   const status = () => {
     const agent = engine.agents.get(ctx.activeAgent);
+    const activeSelection = selection(agent, override);
+    const scope =
+      typeof override === 'object' && override.inherit && activeSelection.name !== 'mock'
+        ? ' · sesión completa'
+        : '';
     return [
       version,
       agent.id,
-      selection(agent, override).name,
-      selection(agent, override).model,
+      activeSelection.name,
+      activeSelection.model,
       ctx.workspaceRoot.split(/[\\/]/).at(-1),
       permissions(engine, ctx.activeAgent).disponibles.join(', '),
-    ].join(' · ');
+    ].join(' · ') + scope;
   };
   async function handle(input: string): Promise<string | null> {
     const line = input.trim();
@@ -82,8 +97,62 @@ export function session(
         active = undefined;
       }
     }
-    const [cmd = '', arg = '', extra] = line.split(/\s+/);
-    if (cmd === '/inspect' && extra && line.split(/\s+/).length === 3) {
+    const parts = line.split(/\s+/);
+    const [cmd = '', arg = '', extra] = parts;
+    if (cmd === '/models') {
+      if (parts.length !== 1) return 'Argumentos inválidos · /help';
+      return formatModelCatalog();
+    }
+    if (cmd === '/model') {
+      const tokens = parts.slice(1);
+      const inherit = tokens.includes('--all');
+      const positional = tokens.filter((token) => token !== '--all');
+      const first = positional[0];
+      const second = positional[1];
+      if (!first || positional.length > 2) return 'Argumentos inválidos · /help';
+
+      if (first === 'default') {
+        if (positional.length !== 1) return 'Argumentos inválidos · /help';
+        override = undefined;
+        history.clear();
+        ctx.logger.log('provider_changed', { provider: 'default', inherit: false });
+        return status();
+      }
+
+      const preset = positional.length === 1 ? findModelPreset(first) : undefined;
+      if (preset) {
+        override = { provider: preset.provider, model: preset.model, inherit };
+        history.clear();
+        ctx.logger.log('provider_changed', {
+          provider: preset.provider,
+          model: preset.model,
+          inherit,
+        });
+        return status();
+      }
+
+      const normalizedProvider = first.toLowerCase();
+      if (!SUPPORTED_PROVIDERS.some((n) => n === normalizedProvider)) {
+        return 'Proveedor desconocido';
+      }
+      if (normalizedProvider === 'mock' && positional.length === 1) {
+        override = 'mock';
+      } else {
+        override = {
+          provider: normalizedProvider,
+          ...(second ? { model: second } : {}),
+          inherit,
+        };
+      }
+      history.clear();
+      ctx.logger.log('provider_changed', {
+        provider: normalizedProvider,
+        ...(second ? { model: second } : {}),
+        inherit,
+      });
+      return status();
+    }
+    if (cmd === '/inspect' && extra && parts.length === 3) {
       if (arg === 'agent') {
         const { systemPrompt, ...profile } = engine.agents.get(extra);
         return show({ ...profile, ...permissions(engine, extra) });
@@ -171,7 +240,7 @@ export function session(
       case '/agent':
         history = engine.context(arg);
         ctx.activeAgent = arg;
-        if (override !== 'mock') override = undefined;
+        if (!isPersistentOverride(override)) override = undefined;
         ctx.logger.log('agent_changed', { agent: arg });
         return status();
 

@@ -97,7 +97,8 @@ npm run dev                      # Ejecuta la CLI interactiva cargando .env
    ```
    - `/doctor`: confirmar `Registro central inyectado`, `Pendientes del registro —`, 4 perfiles, 8 skills y estado de claves (`nvidia`, `openrouter`).
    - `/tools`: verificar que `orchestrator`, `architect` y `reviewer` solo tienen lectura y `load_skill`, mientras `coder` suma `write_file` y `run_command`.
-   - `/model nvidia` (o `/model openrouter`): cambiar al proveedor gratuito en vivo.
+   - `/models`: listar los presets gratuitos verificados de NVIDIA NIM y OpenRouter (sin exponer claves).
+   - `/model nemotron-super --all` (o `/model openrouter google/gemma-4-31b-it:free --all`): cambiar proveedor y modelo en toda la sesión, incluidos los sub-agentes delegados. Usa `/model default` para restaurar.
    - `load_skill`: pedir revisar un cambio según la guía `code-review`.
    - **HITL y seguridad**: cambiar a `/agent coder`, pedir crear un archivo o ejecutar `node -e "console.log('ok')"` y probar rechazar (`n`) y aprobar (`y`).
    - **Auditoría**: revisar el archivo generado en `logs/session-*.jsonl` (`prompt`, `model_request`, `model_response`, `tool_call`, `tool_result`, `approval`, `finish`).

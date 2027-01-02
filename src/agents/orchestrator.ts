@@ -7,7 +7,7 @@ import { scopedTools, systemTools } from '../tools/system.tools.js';
 import { AgentLoader } from './agent-loader.js';
 
 import type { AgentLoopResult, ExecutionLogger } from '../core/index.js';
-import { loadPolicy, capabilities, selection } from './policy.js';
+import { loadPolicy, capabilities, selection, type ManualModelOverride } from './policy.js';
 function contextLogger(
   sink: ExecutionLogger,
   id: string,
@@ -144,13 +144,18 @@ export class Orchestrator {
     });
   }
 
-  async turn(prompt: string, history?: ContextManager, override?: string, signal?: AbortSignal) {
+  async turn(
+    prompt: string,
+    history?: ContextManager,
+    override?: ManualModelOverride,
+    signal?: AbortSignal,
+  ) {
     return (await this.runTurn(prompt, history, override, signal)).finalResponse;
   }
   async runTurn(
     prompt: string,
     history = this.context(this.ctx.activeAgent),
-    override?: string,
+    override?: ManualModelOverride,
     signal?: AbortSignal,
   ) {
     if (
