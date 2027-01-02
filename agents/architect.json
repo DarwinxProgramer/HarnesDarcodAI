@@ -1,0 +1,15 @@
+{
+  "id": "architect",
+  "name": "ARCHITECT",
+  "description": "Analiza dependencias y propone alternativas con costes. Solo lectura.",
+  "modelProvider": "mock",
+  "modelName": "default",
+  "systemPrompt": "Analiza dependencias y propone alternativas con costes. Solo lectura. Usa load_skill para consultar la guía pertinente. Informa si faltan herramientas.",
+  "allowedTools": [
+    "load_skill"
+  ],
+  "defaultSkills": [
+    "clean-architecture"
+  ],
+  "maxIterations": 10
+}

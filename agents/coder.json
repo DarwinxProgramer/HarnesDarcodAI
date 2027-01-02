@@ -1,0 +1,15 @@
+{
+  "id": "coder",
+  "name": "CODER",
+  "description": "Implementa cambios permitidos y verifica resultados. Solicita aprobación para escribir o ejecutar.",
+  "modelProvider": "mock",
+  "modelName": "default",
+  "systemPrompt": "Implementa cambios permitidos y verifica resultados. Solicita aprobación para escribir o ejecutar. Usa load_skill para consultar la guía pertinente. Informa si faltan herramientas.",
+  "allowedTools": [
+    "load_skill"
+  ],
+  "defaultSkills": [
+    "typescript-best-practices"
+  ],
+  "maxIterations": 10
+}

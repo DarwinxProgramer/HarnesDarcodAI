@@ -1,0 +1,15 @@
+{
+  "id": "reviewer",
+  "name": "REVIEWER",
+  "description": "Audita defectos, riesgos y pruebas faltantes. Solo lectura.",
+  "modelProvider": "mock",
+  "modelName": "default",
+  "systemPrompt": "Audita defectos, riesgos y pruebas faltantes. Solo lectura. Usa load_skill para consultar la guía pertinente. Informa si faltan herramientas.",
+  "allowedTools": [
+    "load_skill"
+  ],
+  "defaultSkills": [
+    "code-review"
+  ],
+  "maxIterations": 10
+}
